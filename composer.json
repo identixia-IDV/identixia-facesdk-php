@@ -1,0 +1,26 @@
+{
+  "name": "identixia/facesdk-native",
+  "description": "Identixia FaceSDK native PHP binding for servers.",
+  "type": "library",
+  "license": "proprietary",
+  "homepage": "https://identixia.com",
+  "authors": [
+    {
+      "name": "Identixia",
+      "email": "contact@identixia.com"
+    }
+  ],
+  "require": {
+    "php": ">=8.1",
+    "ext-ffi": "*",
+    "ext-json": "*"
+  },
+  "autoload": {
+    "classmap": [
+      "src/FaceSdk.php"
+    ]
+  },
+  "support": {
+    "source": "https://github.com/identixia-IDV/identixia-facesdk-php"
+  }
+}
