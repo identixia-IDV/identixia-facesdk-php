@@ -5,6 +5,7 @@ final class FaceSdk {
     private function __construct(FFI $ffi) { $this->ffi = $ffi; }
 
     public static function load(string $library): self {
+        self::pin($library);
         $ffi = FFI::cdef("
             typedef struct { const uint8_t *ptr; size_t len; } ix_face_bytes;
             typedef struct { ix_face_bytes name; ix_face_bytes data; } ix_face_part;
@@ -30,6 +31,23 @@ final class FaceSdk {
         return new self($ffi);
     }
 
+    /**
+     * Keeps the library in the process until it ends. PHP unloads FFI libraries during shutdown, before the SDK's
+     * runtime has finished with them, and the process would crash after the script has done its work.
+     */
+    private static ?FFI $pinned = null;
+
+    private static function pin(string $library): void {
+        if (PHP_OS_FAMILY === "Windows") return;
+        try {
+            $loader = FFI::cdef("void *dlopen(const char *path, int flags);");
+        } catch (FFI\Exception $unavailable) {
+            $loader = FFI::cdef("void *dlopen(const char *path, int flags);", PHP_OS_FAMILY === "Darwin" ? "/usr/lib/libSystem.B.dylib" : "libdl.so.2");
+        }
+        $loader->dlopen($library, 0x2 | (PHP_OS_FAMILY === "Darwin" ? 0x80 : 0x1000)); // RTLD_NOW | RTLD_NODELETE
+        self::$pinned = $loader;
+    }
+
     public function activate(string $license): void {
         if ($this->ffi->ix_face_activate($license) !== 0) {
             throw new RuntimeException("license was not accepted");
@@ -41,8 +59,16 @@ final class FaceSdk {
         $ctx = $this->ffi->new("ix_face_ctx*");
         $out = $this->ffi->new("ix_face_result*");
         $status = $this->ffi->ix_face_create(FFI::addr($req), FFI::addr($ctx), FFI::addr($out));
-        if (!FFI::isNull($out)) $this->ffi->ix_face_result_release($out);
-        if ($status !== 0 || FFI::isNull($ctx)) throw new RuntimeException("open failed");
+        $detail = "";
+        if (!FFI::isNull($out)) {
+            $blob = $this->ffi->ix_face_result_json($out);
+            $reply = json_decode(FFI::string($blob->ptr, $blob->len), true);
+            $detail = $reply["error"]["message"] ?? $reply["error"]["code"] ?? "";
+            $this->ffi->ix_face_result_release($out);
+        }
+        if ($status !== 0 || FFI::isNull($ctx)) {
+            throw new RuntimeException("open failed (status $status)" . ($detail !== "" ? ": $detail" : ""));
+        }
         return $ctx;
     }
 
