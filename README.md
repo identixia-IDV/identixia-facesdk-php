@@ -1,5 +1,10 @@
 # Identixia FaceSDK for PHP
 
+PHP SDK for face recognition and liveness detection in web services and Laravel integrations.
+
+<!-- identixia-sample-links -->
+See the [Identixia Face SDK sample apps](https://github.com/identixia-IDV/identixia-face-samples) for platform examples and [release downloads](https://github.com/identixia-IDV/identixia-face-samples/releases).
+
 ```bash
 composer require identixia/facesdk-native:2.0.4
 ```
